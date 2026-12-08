@@ -1,6 +1,6 @@
 # int-llm
 
-**Author:** Nenad Micic, Belgium — [LinkedIn](https://be.linkedin.com/in/nenadmicic)
+**Nenad Micic, Belgium** · [LinkedIn](https://be.linkedin.com/in/nenadmicic) · [ORCID](https://orcid.org/0009-0005-6816-8621) · [Citation and BibTeX](citation.md)
 
 Copyright (c) 2026 Nenad Mićić — Apache-2.0
 
@@ -14,6 +14,8 @@ The C implementation provides a **reproducible reference** for quantization, num
 
 > **Original CUDA benchmarks.** FP16 matched all 80 tested tokens, per-tensor INT8 matched 29, and FP8 matched 36. The exact Q16.48 matrix multiplication kernels used INT64 on CUDA cores. [GPU results and timings](gpu/README.md)
 
+[Article on the original integer implementation](https://huggingface.co/blog/nmicic/int-llm)
+
 `fp_math.h` no longer requires `__int128`: it now carries two interchangeable wide-math backends — native `__int128` where the compiler has it, and a portable two-limb software backend (C99 + 64-bit integers only) everywhere else — Cortex-M, RV32, Xtensa, ARMv6, even 8-bit AVR — computing the **same bits**. This was matured in the [astro-nav-int](https://github.com/nmicic/astro-nav-int) sibling project and folded back here. `make determinism` and `make determinism-portable` both reproduce the committed golden hash, `gpt_int` training on a 2014 Raspberry Pi 1 B+ (32-bit ARMv6, no `__int128`) is byte-identical to the same run on a 64-bit host, and the train-big/run-small loop closes on microcontrollers: train on a laptop (`./gpt_int --save model.mgw`), run inference-only from the same weight file on a $5 RP2040 — byte-for-byte the same samples (see [`validation/cpu/`](validation/cpu/)). `llama_int` still uses raw `__int128` accumulators directly and remains 64-bit-only for now.
 
 - `gpt_int`: integer-only Q16.48 character GPT — trains **and** samples from a small downloaded names dataset; `--save`/`--load model.mgw` round-trips the trained weights as pure integers
@@ -24,20 +26,9 @@ The design rule is strict: machine-native representation stays in the core, and 
 
 ## Why Q16.48? Why build an oracle first?
 
-The obvious objection: *Q16.48 in an `int64_t` is wastefully wide — why not INT8 like everyone else?*
+Q16.48 stores multiples of 2⁻⁴⁸ in a signed 64-bit integer. A source weight can be represented exactly when it lies on that grid and fits in range. The integer runtime fixes the order of operations and how each result rounds. Another implementation of those operations can check each output bit against the C reference. Floating-point inference has its own rounding rules, even when both paths start with identical weight values.
 
-Because the width is the point. **Q16.48 is the oracle, not the product.**
-
-Q16.48 carries 48 fractional bits (resolution ≈ 3.55e-15) — enough to hold normal float16/bfloat16 model weights *exactly* inside its range. That has a powerful consequence: when the integer path disagrees with the float reference, the disagreement is a **bug**, never rounding ambiguity. Combined with the determinism gate, this gives a fixed ground truth that doesn't drift across machines, compilers, or time.
-
-Lower-precision work desperately needs that ground truth. My own GPU experiments (see [`gpu/`](gpu/)) showed why: an INT8 tensor-core path with per-tensor quantization matched the reference on only 29/80 tokens. Without an exact oracle, there is no way to attribute that — quantization error? kernel bug? bad scaling scheme? With the oracle, every deviation is measurable and debuggable.
-
-So the methodology is deliberate:
-
-1. **First, build a path that is exact and reproducible** — wide fixed point, bit-identical across platforms, verified token-for-token against the float reference.
-2. **Then descend the precision ladder** (Q16.16, Q8.24, INT8 SIMD, ...) with a working compass, measuring every step against fixed ground truth instead of against another approximation.
-
-This repo is step 1, done properly. Step 2 is future work — and anyone exploring deterministic inference, fixed-point quantization, or cross-platform numerical reproducibility can reuse the oracle as-is.
+The precision ladder used this reference to check smaller weight formats. Mixed F11/F12 two-byte weights matched the original TinyLlama model on 632 of 632 tested greedy choices across 32 prompts. A separate MicroGPT study measures how rounding the parameters, gradients and Adam moments during training affects held-out loss. [TinyLlama precision results](https://github.com/nmicic/int-llm-precision-ladder/blob/7cc4b9400185b9774a59c3228ab4c8af60ee770b/TINYLLAMA_RESULTS.md) · [MicroGPT training-state results](https://github.com/nmicic/int-llm-q16-16/blob/85669c563fc11a4a115509f54489223c671584ca/RESULTS.md)
 
 If you only want the math, [`fp_math.h`](fp_math.h) is a self-contained, dependency-free Q16.48 integer math library (sqrt, exp, log, sin/cos via CORDIC, sigmoid, SiLU, deterministic PRNG) — see [`FP_MATH.md`](FP_MATH.md).
 
@@ -127,7 +118,7 @@ prompt text
   -> tokenizer -> decoded text
 ```
 
-Weights load from a standard Hugging Face directory (`config.json` + safetensors). Tensors are converted from their source dtype (float16 / bfloat16) into Q16.48 at load time. For normal model weights inside Q16.48 range this preserves the source mantissa exactly; values outside range are not the target use case. Loading is **streaming by default** (one layer converted, used, freed — keeps memory small on a laptop) or `--cache-layers` (all layers resident, faster). For GQA models like TinyLlama the KV-cache is sized by `num_kv_heads` (4), not `num_heads` (32).
+Weights load from a standard Hugging Face directory (`config.json` + safetensors). Tensors are converted from their source dtype (float16 / bfloat16) into Q16.48 at load time. Source values on the Q16.48 grid are preserved exactly within its range. Loading is **streaming by default** (one layer converted, used, freed — keeps memory small on a laptop) or `--cache-layers` (all layers resident, faster). For GQA models like TinyLlama the KV-cache is sized by `num_kv_heads` (4), not `num_heads` (32).
 
 ## What's proven — and what isn't
 
@@ -279,23 +270,26 @@ Integer targets build with **no `-lm`** — pure integer, no external math depen
 | `validation/qemu/` | Supplementary cross-architecture QEMU user-mode matrix; 12 ABI/endian configurations |
 | `gpu/` | Parked CUDA experiments (FP16/INT benchmarks) — honest null result, not in `make all`; see `gpu/README.md` |
 
-## Related int-llm experiments
-
-Two follow-up repositories use this Q16.48 implementation as their reference:
-
-- [`int-llm-precision-ladder`](https://github.com/nmicic/int-llm-precision-ladder)
-  explores how far stored weight precision can be reduced while preserving the
-  oracle's behavior on explicit regression gates. It adds mixed-F11/F12
-  signed-int16 MGWI storage and direct safetensors-to-MGWI conversion.
-- [`int-llm-coordinate-permutation`](https://github.com/nmicic/int-llm-coordinate-permutation)
-  explores reversible vocabulary, neuron, attention-head, and hidden-coordinate
-  permutations in Q16.48 MGW and BF16/F16/F32 SafeTensors models. It is a
-  controlled model-symmetry experiment; no speedup, compression, cryptographic
-  security, or novelty of the underlying symmetries is claimed.
-
 ## Acknowledgements
 
 The character-GPT design is inspired by **Andrej Karpathy's** [microgpt.py](https://gist.github.com/karpathy/8627fe009c40f57531cb18360106ce95) and guide — a ~200-line Python char GPT using the public makemore names dataset. The C here is an independent from-scratch rebuild, not a port; the baseline config (`N_EMBD=32, N_HEAD=4, N_LAYER=1`, 14,272 params) is the one that pairs cleanly with the integer variant for side-by-side comparison. A leaner speed-tuned variant of the float trainer (sub-20 ms/step) lives in [this gist](https://gist.github.com/nmicic/35316463f3c5e8e9fe8eb599b3842b58).
+
+## Cited by
+
+- Sayed Amir Karim (2026) discusses the integer C runtime in section 10 and cites this repository as reference 9. [Deterministic, Reproducible Inference in Exact Integer Arithmetic, and Verifiable Distributed Inference as Its Consequence](https://arxiv.org/html/2611.13730v1)
+- Georgios Feretzakis and Alexandros Papaspyridis (2026) cite this repository as reference 23 in their study of reproducibility in offline retrieval systems. [Signed but Steerable: Measuring and Closing the Text-Vector Integrity Gap in Offline Retrieval-Augmented Generation](https://arxiv.org/html/2611.06498v1)
+
+## Related int-llm repositories
+
+| Repository | Contribution |
+| --- | --- |
+| [int-llm-precision-ladder](https://github.com/nmicic/int-llm-precision-ladder) | Converts TinyLlama to mixed F11/F12 two-byte weights and checks its greedy choices against the Q16.48 reference. |
+| [int-llm-q16-16](https://github.com/nmicic/int-llm-q16-16) | Measures how narrowing parameters, gradients and Adam moments changes MicroGPT training memory and held-out loss. |
+| [int-llm-coordinate-permutation](https://github.com/nmicic/int-llm-coordinate-permutation) | Tests reversible changes to token, neuron, attention-head and residual-coordinate order in Llama checkpoints. |
+| [int-llm-sql](https://github.com/nmicic/int-llm-sql) | Runs integer MicroGPT inference inside SQLite and compares the generated output with the C reference. |
+| [int-llm-postscript](https://github.com/nmicic/int-llm-postscript) | Trains and samples MicroGPT in PostScript, reproducing the integer C checkpoint and training output byte for byte. |
+| [int-llm-brainfuck](https://github.com/nmicic/int-llm-brainfuck) | Generates Brainfuck programs for integer MicroGPT inference and training and records their results against C. |
+| [int-llm-viz](https://github.com/nmicic/int-llm-viz) | Shows the weights in a browser and replays all 122 recorded MicroGPT inference steps using BigInt. |
 
 ## License
 

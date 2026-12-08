@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use int-llm, please cite this software revision."
+type: software
+title: "Q16.48 MicroGPT training and TinyLlama inference in C (int-llm)"
+authors:
+  - family-names: "Mićić"
+    given-names: "Nenad"
+    orcid: "https://orcid.org/0009-0005-6816-8621"
+repository-code: "https://github.com/nmicic/int-llm"
+commit: "0b4b6d04eb3e9e969d125804a154309eed3be9de"
+url: "https://github.com/nmicic/int-llm/tree/0b4b6d04eb3e9e969d125804a154309eed3be9de"
+license: Apache-2.0
+abstract: >-
+  This C implementation trains MicroGPT end to end and runs TinyLlama-1.1B
+  inference in Q16.48 fixed-point arithmetic. Training reproduced the same
+  checkpoint on x86-64 and Arm hosts. On four TinyLlama prompts, greedy
+  decoding matched all 80 tokens from the floating-point reference.
+keywords:
+  - fixed-point arithmetic
+  - MicroGPT
+  - TinyLlama
+  - integer inference
+  - model training
+  - reproducibility
