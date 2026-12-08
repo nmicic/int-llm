@@ -4,19 +4,15 @@
 
 Copyright (c) 2026 Nenad Mićić — Apache-2.0
 
-**Bit-exact, deterministic LLM inference in pure-integer C — from x86 servers down to 32-bit microcontrollers, with the arithmetic contract verified down to an 8-bit AVR.**
+**End-to-end MicroGPT training and TinyLlama-1.1B inference in pure-integer C.** Both use Q16.48 fixed-point arithmetic.
 
-int-llm runs a real Llama-family checkpoint (TinyLlama-1.1B) through a fixed-point integer compute core — no `float`, no `double`, no `libm` — and produces **bit-identical outputs across platforms and compilers**. The determinism gate hashes the integer outputs and matches a committed golden hash on x86_64/gcc, arm64/clang, aarch64/gcc, every recorded 32-bit target, and even an 8-bit AVR. Run it today, run it next year on different hardware: same bits.
+`gpt_int` trains a 14,272-parameter character model from scratch. It runs the forward and backward passes, updates the weights with Adam, and samples from the trained model. On x86-64 and Arm hosts, 5,000 training steps produced byte-identical training output and the same 115,576-byte checkpoint. [Training records](validation/cpu/README.md)
 
-The integer path also matches the float reference **token-for-token** (80/80 on the greedy verification gate), and a tiny character-level GPT *trains and samples* entirely in integer arithmetic. You can even convert the whole model into an all-integer `.mgw` weight file and run inference straight from that — the original floating-point weights never reappear in the compute path.
+`llama_int` runs the pretrained TinyLlama-1.1B-Chat checkpoint on 64-bit CPUs and can read integer `.mgw` weights directly. Across four prompts, greedy decoding matched the floating-point reference on all 80 tested tokens. [TinyLlama verification run](validation/cpu/X86_64_AMD_ZEN4/results/2026-07-30-x86-amd-zen4-tinyllama.txt)
 
-This is a feasibility demo, deliberately slow and simple. What it provides is something most LLM stacks don't: a **reproducible, exact reference** — an oracle — for anyone working on quantization, numerical drift, regression testing, or deterministic inference.
+The C implementation provides a **reproducible reference** for quantization, numerical drift, and regression testing. The fixed-point math produced the same hash on x86-64 and Arm hosts and on microcontrollers down to the 8-bit AVR. Run `make regression` to check the native and portable arithmetic backends against that hash. [Arithmetic test value](tests/determinism_golden.txt)
 
-> **GPU result, upfront:** the CUDA experiments did not find an integer GPU
-> path that combined exact output with a performance advantage. FP16 was fast
-> and matched 80/80, but is floating point; INT8 and FP8 were lossy; exact
-> INT64 had no tensor-core path. The measured negative-or-mixed results are
-> retained in [`gpu/`](gpu/), not presented as part of the integer thesis.
+> **Original CUDA benchmarks.** FP16 matched all 80 tested tokens, per-tensor INT8 matched 29, and FP8 matched 36. The exact Q16.48 matrix multiplication kernels used INT64 on CUDA cores. [GPU results and timings](gpu/README.md)
 
 `fp_math.h` no longer requires `__int128`: it now carries two interchangeable wide-math backends — native `__int128` where the compiler has it, and a portable two-limb software backend (C99 + 64-bit integers only) everywhere else — Cortex-M, RV32, Xtensa, ARMv6, even 8-bit AVR — computing the **same bits**. This was matured in the [astro-nav-int](https://github.com/nmicic/astro-nav-int) sibling project and folded back here. `make determinism` and `make determinism-portable` both reproduce the committed golden hash, `gpt_int` training on a 2014 Raspberry Pi 1 B+ (32-bit ARMv6, no `__int128`) is byte-identical to the same run on a 64-bit host, and the train-big/run-small loop closes on microcontrollers: train on a laptop (`./gpt_int --save model.mgw`), run inference-only from the same weight file on a $5 RP2040 — byte-for-byte the same samples (see [`validation/cpu/`](validation/cpu/)). `llama_int` still uses raw `__int128` accumulators directly and remains 64-bit-only for now.
 
@@ -70,11 +66,11 @@ make llama_int
 ./llama_int models/tinyllama --generate --prompt "What is the capital of France?" --max-new-tokens 16
 ```
 
-`--prompt` uses the C-native tokenizer when `models/tinyllama/tokenizer.json` is present (it is, in the HF download); otherwise it falls back to a Python bridge that needs `transformers`. CPU-only and slow — that's expected; this is a feasibility demo, not a fast runtime. (Default is layer-streaming, ~0.2 tok/s on a desktop CPU; add `--cache-layers` to hold all weights in RAM for a faster, higher-memory run.)
+`--prompt` uses the C-native tokenizer included in the repository when `models/tinyllama/tokenizer.json` is present in the model directory. The Hugging Face download includes that file. The fallback uses a Python bridge and `transformers`. The default CPU mode streams one layer at a time (about 0.2 tokens/s on a desktop CPU). Use `--cache-layers` to hold all weights in RAM for a faster run.
 
 The repo does not ship TinyLlama or other downloaded checkpoint weights; those remain under their upstream licenses. The only committed weights are the 115,576-byte [`model.mgw`](model.mgw) tiny-GPT demo model, trained from the public names dataset — also published with a full model card on the Hugging Face Hub at [huggingface.co/nmicic/int-llm](https://huggingface.co/nmicic/int-llm).
 
-### 3. (The fun part) Convert the whole model to integer weights, then run from those
+### 3. Convert TinyLlama to integer weights and run inference
 
 ```bash
 # Translate every TinyLlama tensor into Q16.48 integers — one all-integer weight file
@@ -145,7 +141,7 @@ Weights load from a standard Hugging Face directory (`config.json` + safetensors
 
 **Not proven (and not claimed):**
 
-- This is **slow on purpose** — a feasibility demo, not a fast runtime. No competitive throughput claims.
+- Competitive CPU throughput. The [hardware records](validation/cpu/README.md) give timings for the tested machines and loading modes.
 - No float-quality parity beyond the verified prompts; no production chat-quality evaluation.
 - Larger models / longer contexts than the TinyLlama proof target aren't validated here.
 - The `.mgw` loaders perform basic format and tensor-shape checks but are **not hardened against adversarial files** — `--load` / `--native` expect a trusted file: the committed `model.mgw`, one you trained, or one you exported yourself.
