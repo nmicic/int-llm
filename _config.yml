@@ -1,0 +1,4 @@
+description: >-
+  End-to-end MicroGPT training and TinyLlama-1.1B inference in pure C with
+  Q16.48 arithmetic. The 5,000-step training checkpoint matches byte for byte
+  across x86-64 and Arm. TinyLlama matches all 80 tested greedy tokens.
