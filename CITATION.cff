@@ -1,14 +1,15 @@
 cff-version: 1.2.0
-message: "If you use int-llm, please cite this software revision."
+message: "If you use int-llm, please cite this release."
 type: software
 title: "Q16.48 MicroGPT training and TinyLlama inference in C (int-llm)"
 authors:
   - family-names: "Mićić"
     given-names: "Nenad"
     orcid: "https://orcid.org/0009-0005-6816-8621"
+version: "0.1.0"
+date-released: "2026-12-09"
 repository-code: "https://github.com/nmicic/int-llm"
-commit: "0b4b6d04eb3e9e969d125804a154309eed3be9de"
-url: "https://github.com/nmicic/int-llm/tree/0b4b6d04eb3e9e969d125804a154309eed3be9de"
+url: "https://github.com/nmicic/int-llm/tree/v0.1.0"
 license: Apache-2.0
 abstract: >-
   This C implementation trains MicroGPT end to end and runs TinyLlama-1.1B
