@@ -8,6 +8,7 @@ authors:
     orcid: "https://orcid.org/0009-0005-6816-8621"
 version: "0.1.0"
 date-released: "2026-12-09"
+doi: "10.5281/zenodo.25017356"
 repository-code: "https://github.com/nmicic/int-llm"
 url: "https://github.com/nmicic/int-llm/tree/v0.1.0"
 license: Apache-2.0
