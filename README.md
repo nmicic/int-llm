@@ -285,6 +285,7 @@ The character-GPT design is inspired by **Andrej Karpathy's** [microgpt.py](http
 
 - Sayed Amir Karim (2026) discusses the integer C runtime in section 10 and cites this repository as reference 9. [Deterministic, Reproducible Inference in Exact Integer Arithmetic, and Verifiable Distributed Inference as Its Consequence](https://arxiv.org/html/2611.13730v1)
 - Georgios Feretzakis and Alexandros Papaspyridis (2026) cite this repository as reference 23 in their study of reproducibility in offline retrieval systems. [Signed but Steerable: Measuring and Closing the Text-Vector Integrity Gap in Offline Retrieval-Augmented Generation](https://arxiv.org/html/2611.06498v1)
+- Georgios Feretzakis and Alexandros Papaspyridis (2026) cite `int-llm` in section 1 as an example of using integer-only arithmetic to make inference deterministic. [Exact Embedding Verification on an Edge NPU: Measurements and Deployment Constraints](https://arxiv.org/html/2611.37400v1)
 
 <a name="related-int-llm-repositories"></a>
 
