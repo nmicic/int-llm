@@ -141,6 +141,9 @@ Weights load from a standard Hugging Face directory (`config.json` + safetensors
 
 ## GPU results: integer paths parked as negative-or-mixed (`gpu/`)
 
+> [!NOTE]
+> **9 December 2026** — For incremental updates on integer GPU inference, please see the new repository [int-llm-exact-inference](https://github.com/nmicic/int-llm-exact-inference).
+
 The CUDA side-branch is kept as measured negative evidence, separate from the
 main build:
 

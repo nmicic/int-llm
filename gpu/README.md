@@ -1,5 +1,8 @@
 # `gpu/` — a parked GPU experiment (honest null result)
 
+> [!NOTE]
+> **9 December 2026** — For incremental updates on integer GPU inference, please see the new repository [int-llm-exact-inference](https://github.com/nmicic/int-llm-exact-inference).
+
 This directory is **not part of the main build** and is not on the path to the project's
 thesis. It's kept in the open because a negative result that someone actually measured is
 worth more than a hand-wave. If you came here from the top-level README looking for "the
