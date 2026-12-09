@@ -6,7 +6,7 @@ Copyright (c) 2026 Nenad Mićić — Apache-2.0
 
 **End-to-end MicroGPT training and TinyLlama-1.1B inference in pure-integer C.** Both use Q16.48 fixed-point arithmetic.
 
-`gpt_int` trains a 14,272-parameter character model from scratch. It runs the forward and backward passes, updates the weights with Adam, and samples from the trained model. On x86-64 and Arm hosts, 5,000 training steps produced byte-identical training output and the same 115,576-byte checkpoint. [Training records](validation/cpu/README.md)
+`gpt_int` trains a 14,272-parameter character model from scratch. It runs the forward and backward passes, updates the weights with Adam, and samples from the trained model. On x86-64 and Arm hosts, 5,000 training steps produced byte-identical training output and the same 115,576-byte checkpoint. [Training records](validation/cpu/README.md) · [Pretrained fine-tuning on Phi-3-mini (3.82B)](https://github.com/nmicic/int-llm-finetune/blob/b3fd3bd31f48e1ba0ab5e4b195fa41cbf2f9ac85/results/large-model/summary.md)
 
 `llama_int` runs the pretrained TinyLlama-1.1B-Chat checkpoint on 64-bit CPUs and can read integer `.mgw` weights directly. Across four prompts, greedy decoding matched the floating-point reference on all 80 tested tokens. [TinyLlama verification run](validation/cpu/X86_64_AMD_ZEN4/results/2026-07-30-x86-amd-zen4-tinyllama.txt)
 
@@ -162,6 +162,8 @@ The directory needs `nvcc` + an NVIDIA GPU, is not wired into `make all`, and
 remains a reproducible lab notebook. See [`gpu/README.md`](gpu/README.md) for
 the kernels, measurements, methodology, and limits.
 
+On an RTX 5090, the follow-up fixed-point runner took a median 253.34 ms on Qwen2.5-7B-Instruct with 64 prompt tokens and 32 decode steps. PyTorch BF16 took 364.97 ms. With 256 prompt tokens and eight decode steps, the medians were 117.95 ms for integer and 113.05 ms for BF16. [CPU and CUDA benchmarks](https://github.com/nmicic/int-llm-exact-inference/blob/6447d77fa4614942f51670f527c9884ab964458d/docs/MODEL_SUPPORT.md)
+
 ## Validated on real hardware (`validation/cpu/`)
 
 The determinism gate and the tiny GPT are not just "portable in theory" — both have
@@ -218,6 +220,8 @@ used. The harness conventions follow
 astro-nav-int's hardware test records; `validation/cpu/HOWTO.md` covers host
 setup, flashing quirks, and how a run is provenance-stamped (host pin,
 firmware/source SHA-256, monitor transcript).
+
+Using the same F12 checkpoint, the C reference and a physical ULX3S ECP5-12F produced the same 417 bytes across 122 sampled positions. [FPGA UART captures](https://github.com/nmicic/int-llm-verilog/blob/55cfc6f24e0b4fbafa9a50e58d9c864861294169/docs/hardware/ulx3s-12f/README.md)
 
 ## Supplementary QEMU portability matrix (`validation/qemu/`)
 
@@ -283,6 +287,9 @@ The character-GPT design is inspired by **Andrej Karpathy's** [microgpt.py](http
 
 | Repository | Contribution |
 | --- | --- |
+| [int-llm-exact-inference](https://github.com/nmicic/int-llm-exact-inference) | CPU and CUDA matched the integer reference’s next-token scores on all 11 tested checkpoints, including Qwen2.5-7B-Instruct. [Benchmarks against PyTorch BF16](https://github.com/nmicic/int-llm-exact-inference/blob/6447d77fa4614942f51670f527c9884ab964458d/docs/MODEL_SUPPORT.md) |
+| [int-llm-finetune](https://github.com/nmicic/int-llm-finetune) | Compares fixed-point and floating-point fine-tuning on ten pretrained checkpoints. The Phi-3-mini run trained one feed-forward layer with 75.5 million weights in a 3.82B-parameter model. [Phi-3 measurements](https://github.com/nmicic/int-llm-finetune/blob/b3fd3bd31f48e1ba0ab5e4b195fa41cbf2f9ac85/results/large-model/summary.md) |
+| [int-llm-verilog](https://github.com/nmicic/int-llm-verilog) | A physical ULX3S FPGA reproduced all 417 bytes of MicroGPT inference output. In RTL simulation, training matched the quantized C reference after 32 optimizer steps. [Board captures](https://github.com/nmicic/int-llm-verilog/blob/55cfc6f24e0b4fbafa9a50e58d9c864861294169/docs/hardware/ulx3s-12f/README.md) |
 | [int-llm-precision-ladder](https://github.com/nmicic/int-llm-precision-ladder) | Converts TinyLlama to mixed F11/F12 two-byte weights and checks its greedy choices against the Q16.48 reference. |
 | [int-llm-q16-16](https://github.com/nmicic/int-llm-q16-16) | Measures how narrowing parameters, gradients and Adam moments changes MicroGPT training memory and held-out loss. |
 | [int-llm-coordinate-permutation](https://github.com/nmicic/int-llm-coordinate-permutation) | Tests reversible changes to token, neuron, attention-head and residual-coordinate order in Llama checkpoints. |
