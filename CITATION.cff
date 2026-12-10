@@ -1,7 +1,7 @@
 cff-version: 1.2.0
 message: "Please include https://github.com/nmicic/int-llm when citing this release."
 type: software
-title: "Q16.48 MicroGPT training and TinyLlama inference in C (int-llm)"
+title: "Integer-only training of MicroGPT and inference with TinyLlama in C using Q16.48 arithmetic (int-llm)"
 repository-code: "https://github.com/nmicic/int-llm"
 url: "https://github.com/nmicic/int-llm/tree/v0.1.0"
 authors:
